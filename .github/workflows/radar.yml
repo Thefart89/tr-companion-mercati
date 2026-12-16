@@ -1,8 +1,8 @@
 name: Radar dei titoli piu' forti
 
 on:
-  schedule:
-    - cron: "41 5 * * 1-5"    # dopo i dati del mattino; separato apposta: non tocca mai previsioni e notizie
+  # 16/12: le partenze le decide il Worker Cloudflare trc-dati (orari affidabili): GitHub ritardava di ore lo 'schedule'.
+  # Worker: 05:41 UTC lun-ven (dopo i dati del mattino; non tocca mai previsioni e notizie)
   workflow_dispatch: {}
 
 permissions:

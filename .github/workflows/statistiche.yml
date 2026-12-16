@@ -1,8 +1,8 @@
 name: Statistiche storiche
 
 on:
-  schedule:
-    - cron: "17 5 * * 6"     # sabato mattina: le statistiche cambiano lentamente
+  # 16/12: le partenze le decide il Worker Cloudflare trc-dati (orari affidabili): GitHub ritardava di ore lo 'schedule'.
+  # Worker: sabato 05:17 UTC (le statistiche cambiano lentamente)
   workflow_dispatch: {}
 
 permissions:

@@ -4,6 +4,7 @@
     python lavoro.py sera         dopo la chiusura europea: titoli europei, notizie, verifica della previsione
     opzioni: --no-ia  --out <cartella>  (predefinita: data)
              --se-manca  (mattina: non fa nulla se le previsioni di oggi ci sono gia')
+             --forza     (gira anche fuori fascia: mattina 5-9, sera 17-24 ora italiana)
 
 Scrive (pubblici, senza dati personali):
     data/titoli.json    analisi tecnica di ~600 titoli e degli indici
@@ -247,6 +248,13 @@ if __name__ == "__main__":
         print(__doc__)
         sys.exit(1)
     o = Path(a[a.index("--out") + 1]) if "--out" in a else HERE / "data"
+    # 16/12: GitHub faceva partire i lavori con ore di ritardo (previsioni del mattino scritte di notte o di
+    # pomeriggio). Fuori dalla sua fascia oraria (ora italiana) un lavoro non sovrascrive niente; --forza lo permette.
+    ora = int(rome(time.time(), "%H"))
+    fascia = {"mattina": (5, 9), "sera": (17, 24)}[a[0]]
+    if "--forza" not in a and not fascia[0] <= ora < fascia[1]:
+        print(f"Lavoro '{a[0]}' fuori orario (ora italiana {ora}:00, fascia {fascia[0]}-{fascia[1]}): non faccio nulla.")
+        sys.exit(0)
     if "--se-manca" in a and a[0] == "mattina":      # secondo orario di riserva: niente doppioni
         if any(r.get("date") == rome(time.time()) for r in load(o / "storico.json", [])):
             print("Previsioni di oggi gia' pronte.")

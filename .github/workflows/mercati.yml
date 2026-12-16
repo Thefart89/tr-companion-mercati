@@ -1,15 +1,16 @@
 name: Dati di mercato
 
 on:
-  schedule:
-    - cron: "17 5 * * 1-5"    # mattina: 6:17 in inverno, 7:17 in estate (ora italiana)
-    - cron: "47 6 * * 1-5"    # riserva, se GitHub ha saltato il primo orario
-    - cron: "53 16 * * 1-5"   # sera: dopo la chiusura delle borse europee
+  # 16/12: le partenze le decide il Worker Cloudflare trc-dati (orari affidabili): GitHub ritardava di ore lo 'schedule'.
+  # Worker: 05:17 UTC mattina, 06:47 riserva, 16:53 sera (lun-ven)
   workflow_dispatch:
     inputs:
       run:
-        description: "mattina o sera"
+        description: "mattina, riserva (mattina solo se mancano le previsioni) o sera"
         default: "mattina"
+      forza:
+        description: "si = gira anche fuori orario (mattina 5-9, sera 17-24 ora italiana)"
+        default: "no"
 
 permissions:
   contents: write
@@ -37,19 +38,15 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           INPUT_RUN: ${{ github.event.inputs.run }}
+          INPUT_FORZA: ${{ github.event.inputs.forza }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            case "$INPUT_RUN" in
-              sera) python lavoro.py sera ;;
-              *) python lavoro.py mattina ;;
-            esac
-          elif [ "${{ github.event.schedule }}" = "53 16 * * 1-5" ]; then
-            python lavoro.py sera
-          elif [ "${{ github.event.schedule }}" = "47 6 * * 1-5" ]; then
-            python lavoro.py mattina --se-manca
-          else
-            python lavoro.py mattina
-          fi
+          F=""
+          [ "$INPUT_FORZA" = "si" ] && F="--forza"
+          case "$INPUT_RUN" in
+            sera) python lavoro.py sera $F ;;
+            riserva) python lavoro.py mattina --se-manca $F ;;
+            *) python lavoro.py mattina $F ;;
+          esac
       - name: Pubblica
         run: |
           git config user.name "dati-mercato"
