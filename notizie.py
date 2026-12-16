@@ -53,7 +53,8 @@ it this that after over says say new più come anche dopo oggi""".split())
 
 
 def _text(el: ET.Element | None) -> str:
-    return html.unescape(re.sub(r"<[^>]+>", " ", (el.text or "") if el is not None else "")).strip()
+    s = html.unescape((el.text or "") if el is not None else "")
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", s)).strip()
 
 
 def parse_feed(raw: bytes, source: str, lang: str) -> list[dict]:
@@ -78,7 +79,10 @@ def parse_feed(raw: bytes, source: str, lang: str) -> list[dict]:
                 ts = email.utils.parsedate_to_datetime(pd.text).timestamp()
             except (TypeError, ValueError):
                 ts = None
-        out.append({"t": re.sub(r"\s+", " ", title), "src": src, "url": _text(it.find("link")), "ts": ts, "lang": lang,
+        link = _text(it.find("link"))
+        if not re.match(r"^https?://", link, re.I):
+            link = ""
+        out.append({"t": re.sub(r"\s+", " ", title), "src": src, "url": link, "ts": ts, "lang": lang,
                     "desc": _text(it.find("description"))[:300]})
     return out
 

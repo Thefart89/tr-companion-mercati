@@ -60,7 +60,9 @@ def run(kind: str, out: Path, use_ia: bool) -> None:
 
     # ---------- titoli e indici ----------
     prev = load(out / "titoli.json", {})
-    stocks: dict = prev.get("symbols", {}) if kind == "sera" else {}
+    prev_syms = prev.get("symbols", {})
+    prev_idx = prev.get("indices", {})
+    stocks: dict = dict(prev_syms) if kind == "sera" else {}
     syms, info = [], {}
     for g in groups:
         for m in uni[g]["members"]:
@@ -72,21 +74,47 @@ def run(kind: str, out: Path, use_ia: bool) -> None:
     t0 = time.time()
     raw = charts(syms + idx, rng="1y", interval="1d")
     print(f"Serie scaricate: {len(raw)}/{len(syms) + len(idx)} in {time.time() - t0:.0f}s")
-    indices = prev.get("indices", {}) if kind == "sera" else {}
+    indices = dict(prev_idx) if kind == "sera" else {}
+    rolled_back = set()
     for s, d in raw.items():
         a = analyze(d, now)
         if not a:
             continue
         if s in info:
-            stocks[s] = {**{k: v for k, v in info[s].items() if v}, **a}
+            old = prev_syms.get(s)
+            if old and (old.get("d") or "") > (a.get("d") or ""):
+                stocks[s] = old
+                rolled_back.add(s)
+            else:
+                stocks[s] = {**{k: v for k, v in info[s].items() if v}, **a}
         else:
-            indices[s] = a
+            old = prev_idx.get(s)
+            if old and (old.get("d") or "") > (a.get("d") or ""):
+                indices[s] = old
+            else:
+                indices[s] = a
+    if rolled_back:
+        print(f"Dati T-2 evitati per {len(rolled_back)} titoli (mantenuta chiusura precedente)")
+    if kind == "mattina":
+        for s, old in prev_syms.items():
+            if s not in stocks and s in info:
+                stocks[s] = old
+        for s, old in prev_idx.items():
+            if s not in indices:
+                indices[s] = old
     gmeta = {g: {"name": uni[g]["name"], "index": uni[g]["index"], "cur": uni[g]["cur"]} for g in uni}
-    save(out / "titoli.json", {"generated": now, "run": kind, "groups": gmeta, "indices": indices, "symbols": stocks})
+    if len(stocks) >= 50:
+        save(out / "titoli.json", {"generated": now, "run": kind, "groups": gmeta, "indices": indices, "symbols": stocks})
+    else:
+        print(f"ATTENZIONE: solo {len(stocks)} titoli validi, titoli.json precedente mantenuto")
 
     # ---------- figure grafiche (grafico giornaliero, solo sedute chiuse) ----------
-    figs = load(out / "figure.json", {}).get("figure", {}) if kind == "sera" else {}
+    prev_figs = load(out / "figure.json", {}).get("figure", {})
+    figs = dict(prev_figs) if kind == "sera" else {}
     for s, d in raw.items():
+        if s in rolled_back and s in prev_figs:
+            figs[s] = prev_figs[s]
+            continue
         try:
             f = figure.per_simbolo(d, now)
         except Exception as e:  # una serie strana non deve fermare il calcolo
@@ -96,7 +124,7 @@ def run(kind: str, out: Path, use_ia: bool) -> None:
             figs[s] = f
         else:
             figs.pop(s, None)
-    prova = load(out / "statistiche.json", {}).get("figure")      # prova storica (aggiornata il sabato)
+    prova = load(out / "figure_prova.json", None) or load(out / "statistiche.json", {}).get("figure")      # prova storica (aggiornata il sabato)
     save(out / "figure.json", {"generated": now, "figure": figs, "prova": prova})
     print(f"Figure grafiche: {sum(len(x) for x in figs.values())} su {len(figs)} titoli")
 

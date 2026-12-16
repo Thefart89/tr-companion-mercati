@@ -28,18 +28,22 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
+      - name: Data
+        id: day
+        run: echo "today=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
       # volume medio per fascia oraria: calcolato una volta al giorno e tenuto nella cache di GitHub
       - uses: actions/cache@v5
         with:
           path: cache
-          key: profili-${{ github.run_id }}
+          key: profili-${{ steps.day.outputs.today }}
           restore-keys: profili-
       - name: Controllo
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          INPUT_MODO: ${{ github.event.inputs.modo }}
         run: |
-          case "${{ github.event.inputs.modo }}" in
+          case "$INPUT_MODO" in
             forza) python volumi.py --forza ;;
             ricostruisci) python volumi.py --ricostruisci ;;
             *) python volumi.py ;;
@@ -48,8 +52,12 @@ jobs:
         run: |
           git config user.name "dati-mercato"
           git config user.email "actions@users.noreply.github.com"
-          git add data
+          git add data/volumi_oggi.json data/segnali_storico.json
           git diff --cached --quiet && exit 0
           git commit -m "Volumi in seduta $(date -u +%Y-%m-%dT%H:%MZ)"
-          for i in 1 2 3 4 5; do git pull --rebase -q && git push -q && exit 0; sleep $((i * 5)); done
+          for i in 1 2 3 4 5; do
+            git pull --rebase -q && git push -q && exit 0
+            git rebase --abort 2>/dev/null || true
+            sleep $((i * 5))
+          done
           exit 1

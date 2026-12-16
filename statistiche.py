@@ -267,12 +267,13 @@ def run(out: Path) -> None:
     fig = figure.misura({s: d for s, d in DF.items() if d.get("c")}, gruppo)
     print(f"Figure grafiche: {fig['tutte']['n'] if fig.get('tutte') else 0} rotture su {len(DF)} titoli ({time.time() - t1:.0f}s)")
     out.mkdir(parents=True, exist_ok=True)
+    (out / "figure_prova.json").write_text(json.dumps(fig, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     (out / "statistiche.json").write_text(json.dumps({
         "generated": time.time(), "periodo": {"giornata": "2 anni, barre da 1 ora", "scatto": "60 giorni, barre da 15 minuti",
                                              "tendenza": "5 anni, dati giornalieri", "avverso": "2 anni, dati giornalieri",
                                              "tecnici": "5 anni, dati giornalieri",
                                              "figure": "5 anni, dati giornalieri, titoli di FTSE MIB, Euro Stoxx 50 e S&P 500"},
-        "classi": classi, "simboli": simboli, "figure": fig}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        "classi": classi, "simboli": simboli}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"Fatto: {len(simboli)} strumenti in {time.time() - t0:.0f}s")
 
 

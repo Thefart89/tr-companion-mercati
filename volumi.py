@@ -75,11 +75,12 @@ def seduta(rif: str, now: float) -> dict | None:
 def giorni_di(serie: dict) -> dict[str, list]:
     """Barre raggruppate per giorno (ora italiana): {data: [(ts, chiusura, volume), ...]}."""
     g: dict[str, list] = {}
-    giorno, fine = None, 0
+    cache: dict[int, str] = {}
     for ts, c, v in zip(serie["t"], serie["c"], serie["v"]):
-        if ts >= fine:                      # rome() solo una volta per giorno: e' lenta
-            giorno = rome(ts)
-            fine = ts - (ts + 3600 * 3) % 86400 + 86400   # confine alle 21:00 UTC, dopo l'ultima barra USA
+        h = int(ts // 3600)
+        giorno = cache.get(h)
+        if giorno is None:
+            giorno = cache[h] = rome(ts)
         g.setdefault(giorno, []).append((ts, c, v or 0))
     return g
 

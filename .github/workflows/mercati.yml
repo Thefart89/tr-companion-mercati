@@ -36,18 +36,30 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          INPUT_RUN: ${{ github.event.inputs.run }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then RUN="${{ github.event.inputs.run }}"
-          elif [ "${{ github.event.schedule }}" = "53 16 * * 1-5" ]; then RUN=sera
-          elif [ "${{ github.event.schedule }}" = "47 6 * * 1-5" ]; then RUN="mattina --se-manca"
-          else RUN=mattina; fi
-          python lavoro.py $RUN
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            case "$INPUT_RUN" in
+              sera) python lavoro.py sera ;;
+              *) python lavoro.py mattina ;;
+            esac
+          elif [ "${{ github.event.schedule }}" = "53 16 * * 1-5" ]; then
+            python lavoro.py sera
+          elif [ "${{ github.event.schedule }}" = "47 6 * * 1-5" ]; then
+            python lavoro.py mattina --se-manca
+          else
+            python lavoro.py mattina
+          fi
       - name: Pubblica
         run: |
           git config user.name "dati-mercato"
           git config user.email "actions@users.noreply.github.com"
-          git add data
+          git add data/titoli.json data/figure.json data/eventi.json data/storico.json data/mercato.json
           git diff --cached --quiet && exit 0
           git commit -m "Dati di mercato $(date -u +%Y-%m-%dT%H:%MZ)"
-          for i in 1 2 3 4 5; do git pull --rebase -q && git push -q && exit 0; sleep $((i * 5)); done
+          for i in 1 2 3 4 5; do
+            git pull --rebase -q && git push -q && exit 0
+            git rebase --abort 2>/dev/null || true
+            sleep $((i * 5))
+          done
           exit 1

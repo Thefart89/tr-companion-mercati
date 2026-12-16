@@ -162,7 +162,7 @@ def commento_gemini(payload: dict, system: str = SYSTEM, schema: dict = SCHEMA) 
             out = json.loads(text)
         except (KeyError, IndexError, ValueError):
             print(f"IA Gemini ({model}): risposta non utilizzabile ({str(d)[:200]})", file=sys.stderr)
-            return None
+            continue
         u = d.get("usageMetadata", {})
         out["modello"] = d.get("modelVersion") or model
         out["costo_token"] = {"in": u.get("promptTokenCount"), "out": u.get("candidatesTokenCount")}
